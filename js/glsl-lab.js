@@ -71,7 +71,7 @@
       { id: "fscale", type: "range", label: "Scale", min: 0.05, max: 12, step: 0.01, def: 1.6 },
       { id: "fa", type: "range", min: 0, max: 2, step: 0.005, def: 0.5,
         label: function (P) { return ["Radius", "Bias", "Angle spread", "Line width", "Cell mode",
-          "Julia c.x", "Noise freq", "Line width", "Wave / radius mix", "Filament ↔ trap"][+P.field]; } },
+          "Julia c.x", "Noise freq", "Line width", "Wave / radius mix", "Turn"][+P.field]; } },
       { id: "fb", type: "range", min: 0, max: 2, step: 0.005, def: 0.4,
         label: function (P) { return ["Round / points", "Drift", "Freq spread", "—", "Threshold",
           "Julia c.y", "Distortion", "—", "Radius", "—"][+P.field]; },
@@ -137,6 +137,8 @@
         when: is3dVol },
       { id: "stepScale", type: "range", label: "Step scale", min: 0.08, max: 1, step: 0.005, def: 0.7 },
       { id: "far", type: "range", label: "Far distance", min: 2, max: 40, step: 0.1, def: 12 },
+      { id: "depthFade", type: "range", label: "Depth fade", min: 0, max: 1, step: 0.01, def: 0,
+        when: is3dVol },
       { id: "fov", type: "range", label: "FOV", min: 0.2, max: 2.5, step: 0.01, def: 1.0 },
       { id: "camDist", type: "range", label: "Camera distance", min: 0.2, max: 10, step: 0.01, def: 2.6 },
       { id: "camYaw", type: "range", label: "Yaw", min: -1.5, max: 1.5, step: 0.001, def: 0 },
@@ -345,17 +347,15 @@
       field: 0, shape: 1, fscale: 1.4, fa: 0.55, fb: 0.2, shade: 1, shFreq: 5, shThick: 0.28,
       tint: 2, pal: 1, palHue: 0.5, palSat: 0.95, palSpread: 2.0, tonemap: false,
       bloom: true, bloomAmt: 1.3, bloomThresh: 0.55, bloomRadius: 2.5 }],
-    ["Kleinian fold", { mode: "3d", sdf: 8, foldIt: 10, march: 1, marchSteps: 180,
+    ["Kleinian fold", { mode: "3d", sdf: 8, foldIt: 20, march: 2, marchSteps: 120,
       foldOffX: -0.7, foldOffY: 4.0, foldOffZ: 0.4, foldParX: 2.6, foldParY: 3.94, foldParZ: 3.3,
       foldInt: 5.0, foldScale: 1.8, foldDrive: 0.12, foldDriveRate: 1,
-      density: 1.4, absorb: 0.45, falloff: 1500, stepScale: 0.22, far: 8, camDist: 2.0,
-      rateCam: 1, pal: 1, palHue: 0.12, palSat: 1.0, shFreq: 2.0, palSpread: 2.2,
-      exposure: 1.6, satPost: 1.2, colBg: "#030407",
-      bloom: true, bloomAmt: 1.0, bloomThresh: 0.7, bloomRadius: 3 }],
-    ["Fold engine 2D", { mode: "2d", domain: 0, warp: 0, field: 9, foldIt2: 12,
-      foldOffX: -0.7, foldOffY: 1.6, foldParX: 1.4, foldParY: 2.2, foldInt: 3.2, foldScale: 1.4,
-      foldRot: true, foldRotA: 0.5, foldDrive: 0.15, foldDriveRate: 1,
-      fscale: 1.2, fa: 0.8, shade: 3, shFreq: 2.2, tint: 2, pal: 1, palHue: 0.3,
+      density: 1.0, camDist: 2.6, fov: 1.0, rateCam: 1, palHue: 0, colBg: "#000000",
+      bloom: true, bloomAmt: 0.6, bloomThresh: 0.7, bloomRadius: 3 }],
+    ["Fold engine 2D", { mode: "2d", domain: 0, warp: 0, field: 9, foldIt2: 20,
+      foldOffX: -0.7, foldOffY: 4.0, foldParX: 2.6, foldParY: 3.94, foldInt: 5.0, foldScale: 1.8,
+      foldDrive: 0.15, foldDriveRate: 1,
+      fscale: 1.2, fa: 0, shade: 2, shFreq: 2.0, tint: 2, pal: 1, palHue: 0.05,
       palSat: 1.0, palSpread: 2.4, exposure: 1.4,
       bloom: true, bloomAmt: 1.1, bloomThresh: 0.6, bloomRadius: 3 }],
     ["Nebula lattice", { mode: "3d", sdf: 0, sSize: 0.32, rep3: true, srep: 1.6, march: 1,
@@ -634,7 +634,8 @@
       sdf: +P.sdf, rep3: !!P.rep3, bound: +P.bound,
       foldIt: is2d(P) ? +P.foldIt2 : +P.foldIt, foldRot: !!P.foldRot,
       noiseShape: +P.noiseShape,
-      march: +P.march, marchSteps: +P.marchSteps,
+      // fold march is the kleinian's integrator; on any other solid it falls back to volume
+      march: +P.march === 2 && +P.sdf !== 8 ? 1 : +P.march, marchSteps: +P.marchSteps,
       shade: +P.shade, pal: +P.pal, tint: +P.tint,
       tonemap: !!P.tonemap, hdr: twoPass(),
       pixelate: !!P.pixelate, posterize: !!P.posterize, dither: !!P.dither,
@@ -704,7 +705,7 @@
       is3dVol(P) ? +P.falloff : +P.shSoft, +P.shSteps);
     gl.uniform4f(L.uPal, +P.palHue, +P.palSat, +P.palSpread, +P.palOff);
     gl.uniform4f(L.uPost, +P.exposure, +P.gamma, +P.contrast, +P.satPost);
-    gl.uniform4f(L.uGrade, +P.blackPoint, 0, 0, 0);
+    gl.uniform4f(L.uGrade, +P.blackPoint, +P.depthFade || 0, 0, 0);
     gl.uniform4f(L.uFx, +P.cells, +P.levels, +P.vigAmt, +P.grainAmt);
     gl.uniform4f(L.uMarch, +P.fov, +P.density, +P.stepScale, +P.far);
     gl.uniform4f(L.uCam, +P.camDist, +P.camYaw, +P.camPitch, +P.absorb);
@@ -1102,10 +1103,21 @@
   async function exportClip() {
     var dims = clipDims(), w = dims[0], h = dims[1];
     var fps = +P.recFps || 30, secs = +P.recSec || 8;
-    var frames = Math.max(1, Math.round(fps * secs));
-    // A seamless clip walks exactly one loop period (or a whole number of them).
+    // The clip plays at the same tempo as the canvas: one second of video
+    // covers exactly `speed` seconds of shader time, as one second on screen
+    // does. A seamless loop keeps that tempo and instead bends the clip
+    // length to a whole number of loops (each lasts period / speed seconds),
+    // as long as that stays within 2× the chosen length — slower loops are
+    // recorded at true tempo for the chosen length, without the seam.
+    var speed = Math.max(+P.speed || 0, 0);
     var period = Math.max(+P.period, 0.1);
-    var span = P.loop ? period * Math.max(1, Math.round(secs / period)) : secs * (+P.speed || 1);
+    var span = secs * speed;
+    if (P.loop && speed > 0) {
+      var loopSecs = period / speed;
+      var n = Math.max(1, Math.round(secs / loopSecs));
+      if (n * loopSecs <= secs * 2) { secs = n * loopSecs; span = n * period; }
+    }
+    var frames = Math.max(1, Math.round(fps * secs));
 
     busy = true;
     var btn = $("btnRec");
@@ -1374,6 +1386,10 @@
       P.octaves = Math.max(1, Math.round(rnd(2, 3 + 2 * cx)));
       // the bulb pays for a pow() and two trig calls per fold — keep it shorter
       P.foldIt = Math.max(1, Math.round(rnd(3, (P.sdf === 5 ? 4 : 5) + 6 * cx)));
+      // the kleinian only shows its form through the tweet's own integrator,
+      // which wants many folds — derived without another rng() call, so every
+      // other seed still rolls exactly as before
+      if (P.sdf === 8) { P.march = 2; P.foldIt = Math.min(20, P.foldIt * 2 + 4); }
       setR("sSize", rnd(0.25, 1.1));
       setR("sFreq", rnd(0.4, 0.8 + 2 * cx));
       setR("sPow", rnd(3, 12));

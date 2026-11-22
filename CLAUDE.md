@@ -191,6 +191,15 @@ Design notes worth keeping:
   also what rescues Menger / Mandelbox / Apollonian from looking regular.
   Its DE is steep: keep Step scale ≈ 0.2–0.35 and Glow falloff in the hundreds
   to low thousands, or the volume washes out to fog.
+- **The fold only shows its form through the tweet's own integrator.** Rendered
+  as a distance field (Surface/Volume) or as one 2D slice it is fog or noise.
+  Render → **Fold march** (3D, Kleinian only; other solids fall back to Volume)
+  and the 2D `Fold engine` field both run the original loop: depth `g += p.y/s`
+  (signed), `0.01 − hsv(…, log(s)+g²)/900` accumulated — the *subtraction* is
+  why its cyan hue comes out orange — in a 0.6-wide orthographic window around
+  y = 1, with the **uncapped** inversion `foldEU` (`foldE`'s cap at 40 flattens
+  it). Kleinian dice rolls force Fold march without an extra `rng()` call, so
+  every other seed still replays.
 - **Angularity.** Round, regular output was the first complaint. The levers
   against it: `noiseShape` (smooth / ridged / billow octave folding) with
   `roughness` + `lacunarity`, the `Angular fold` 2D warp (abs-fold + rotate, no
@@ -219,6 +228,10 @@ Notes:
 - **Exports.** PNG up to 4K, and a clip: WebCodecs H.264 → MP4 via `mp4-muxer`
   (CDN, optional) with a MediaRecorder fallback. Frames are rendered at a fixed
   dt, so a clip is frame-exact rather than dependent on real-time frame rate.
+  **Clip tempo = canvas tempo:** one clip second covers `Speed` shader seconds.
+  The old loop path forced whole periods into the chosen length and ignored
+  Speed, so long periods (12/16 s from dice) or Speed < 1 came out sped up.
+  Seamless loops now stretch the clip length to whole loops instead.
   Downloads go through blobs — Chrome refuses multi-megabyte data-URL downloads.
 - `window.GLSLLabApp` exposes `render(size)`, `patch(obj)`, `preset(i)` for
   headless/automated checks; `window.__glslLabSweep()` compiles every module
