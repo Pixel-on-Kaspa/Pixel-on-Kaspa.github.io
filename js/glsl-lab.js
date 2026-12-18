@@ -143,6 +143,11 @@
       { id: "camDist", type: "range", label: "Camera distance", min: 0.2, max: 10, step: 0.01, def: 2.6 },
       { id: "camYaw", type: "range", label: "Yaw", min: -1.5, max: 1.5, step: 0.001, def: 0 },
       { id: "camPitch", type: "range", label: "Pitch", min: -0.6, max: 0.6, step: 0.001, def: 0.06 },
+      { id: "lightCam", type: "toggle", label: "Light follows camera", def: false },
+      { id: "lightYaw", type: "range", label: "Light angle", min: -0.5, max: 0.5, step: 0.005, def: 0.1,
+        when: function (P) { return !!P.lightCam; } },
+      { id: "lightPitch", type: "range", label: "Light height", min: -0.24, max: 0.24, step: 0.005, def: 0.08,
+        when: function (P) { return !!P.lightCam; } },
       { id: "rateCam", type: "range", label: "Orbit rate", min: 0, max: 4, step: 0.25, def: 1 }
     ]},
 
@@ -583,7 +588,7 @@
   }
 
   var UNIFORMS = ["uRes", "uTime", "uPeriod", "uSeed", "uView", "uSym", "uWarp", "uField",
-    "uShade", "uPal", "uPost", "uGrade", "uFx", "uMarch", "uCam", "uAnim", "uNoise",
+    "uShade", "uPal", "uPost", "uGrade", "uFx", "uMarch", "uCam", "uLight", "uAnim", "uNoise",
     "uFold1", "uFold2", "uFold3", "uColA", "uColB", "uColBg"];
 
   var cache = {}, cur = null, needRebuild = true, vao = gl.createVertexArray();
@@ -709,6 +714,7 @@
     gl.uniform4f(L.uFx, +P.cells, +P.levels, +P.vigAmt, +P.grainAmt);
     gl.uniform4f(L.uMarch, +P.fov, +P.density, +P.stepScale, +P.far);
     gl.uniform4f(L.uCam, +P.camDist, +P.camYaw, +P.camPitch, +P.absorb);
+    gl.uniform4f(L.uLight, P.lightCam ? 1 : 0, +P.lightYaw, +P.lightPitch, 0);
     gl.uniform4f(L.uAnim, rate(P.rateWarp), rate(P.rateField), rate(P.rateCam), +P.phase);
     gl.uniform4f(L.uNoise, +P.roughness, +P.lacunarity, 0, 0);
     gl.uniform4f(L.uFold1, +P.foldOffX, +P.foldOffY, +P.foldOffZ, +P.foldInt);
